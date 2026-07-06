@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>AI Study Companion</title>
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <section id="authView" class="auth-shell">
+      <div class="auth-card">
+        <p class="eyebrow">Secure learning workspace</p>
+        <h1>AI Study Companion</h1>
+        <form id="loginForm" class="stack">
+          <label>Email <input id="loginEmail" type="email" value="admin@study.local" required></label>
+          <label>Password <input id="loginPassword" type="password" value="admin123" required minlength="6"></label>
+          <button type="submit">Log in</button>
+        </form>
+        <form id="registerForm" class="stack muted-form">
+          <h2>Register student</h2>
+          <label>Name <input id="registerName" placeholder="New Student"></label>
+          <label>Email <input id="registerEmail" type="email" placeholder="student@example.com"></label>
+          <label>Password <input id="registerPassword" type="password" minlength="6" placeholder="At least 6 characters"></label>
+          <button type="submit">Create account</button>
+        </form>
+        <p id="authMessage" class="message"></p>
+      </div>
+    </section>
+
+    <section id="appView" class="hidden">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Learning assistant system</p>
+          <h1>AI Study Companion</h1>
+        </div>
+        <div class="userbar">
+          <span id="currentUser"></span>
+          <button id="logoutButton" class="secondary">Log out</button>
+        </div>
+      </header>
+
+      <nav class="tabs" aria-label="Application sections">
+        <button data-route="dashboard" class="active">Dashboard</button>
+        <button data-route="notes">Notes</button>
+        <button data-route="ai">AI Lab</button>
+        <button data-route="library">Library</button>
+        <button data-route="admin">Users</button>
+      </nav>
+
+      <main class="layout">
+        <section data-page="dashboard" class="page span-2">
+          <div id="statGrid" class="stat-grid"></div>
+          <section class="panel">
+            <div class="section-heading">
+              <h2>Course Analytics</h2>
+            </div>
+            <canvas id="courseChart" height="220"></canvas>
+          </section>
+          <section class="panel">
+            <div class="section-heading">
+              <h2>Courses</h2>
+              <span id="courseCount" class="counter">0</span>
+            </div>
+            <div id="courseGrid" class="course-grid"></div>
+          </section>
+        </section>
+
+        <section data-page="notes" class="page hidden span-2">
+          <section class="panel">
+            <div class="section-heading"><h2>Add Note</h2></div>
+            <form id="noteForm" class="editor-grid">
+              <label>Course <select id="noteCourse" required></select></label>
+              <label>Title <input id="noteTitle" required minlength="3"></label>
+              <label class="wide">Note <textarea id="noteBody" required minlength="20" rows="5"></textarea></label>
+              <button type="submit">Save note</button>
+            </form>
+          </section>
+          <section class="panel">
+            <div class="section-heading"><h2>All Notes</h2></div>
+            <div id="notes" class="list"></div>
+          </section>
+        </section>
+
+        <section data-page="ai" class="page hidden span-2">
+          <section class="panel">
+            <div class="section-heading"><h2>AI Study Material Plugin</h2></div>
+            <form id="aiForm" class="editor-grid">
+              <label class="wide">Source note <select id="aiNote" required></select></label>
+              <button type="submit">Generate cards and quiz</button>
+            </form>
+            <div id="aiResult" class="message"></div>
+          </section>
+          <section class="panel">
+            <div class="section-heading"><h2>Flashcards</h2><span id="cardCount" class="counter">0</span></div>
+            <div id="flashcards" class="list"></div>
+          </section>
+          <section class="panel">
+            <div class="section-heading"><h2>Quizzes</h2><span id="quizCount" class="counter">0</span></div>
+            <div id="quizzes" class="list"></div>
+          </section>
+        </section>
+
+        <section data-page="library" class="page hidden span-2">
+          <section class="panel">
+            <div class="section-heading"><h2>Resources</h2></div>
+            <form id="resourceForm" class="editor-grid">
+              <label>Course <select id="resourceCourse" required></select></label>
+              <label>Type <input id="resourceType" required placeholder="lecture"></label>
+              <label class="wide">Title <input id="resourceTitle" required></label>
+              <label class="wide">Content <textarea id="resourceContent" required rows="4"></textarea></label>
+              <button type="submit">Add resource</button>
+            </form>
+            <div id="resources" class="list"></div>
+          </section>
+          <section class="panel">
+            <div class="section-heading"><h2>Study Sessions</h2></div>
+            <form id="sessionForm" class="editor-grid">
+              <label>Course <select id="sessionCourse" required></select></label>
+              <label>Minutes <input id="sessionMinutes" required type="number" min="5" step="5" value="25"></label>
+              <label class="wide">Focus <input id="sessionFocus" required minlength="3"></label>
+              <button type="submit">Log session</button>
+            </form>
+            <div id="sessions" class="list"></div>
+          </section>
+        </section>
+
+        <section data-page="admin" class="page hidden span-2">
+          <section class="panel">
+            <div class="section-heading"><h2>User Management</h2></div>
+            <form id="userForm" class="editor-grid">
+              <label>Name <input id="userName" required></label>
+              <label>Email <input id="userEmail" required type="email"></label>
+              <label>Role
+                <select id="userRole">
+                  <option value="student">student</option>
+                  <option value="teacher">teacher</option>
+                  <option value="admin">admin</option>
+                </select>
+              </label>
+              <label>Password <input id="userPassword" type="password" placeholder="Default student123"></label>
+              <button type="submit">Add user</button>
+            </form>
+            <div id="users" class="list"></div>
+          </section>
+        </section>
+      </main>
+    </section>
+
+    <script src="/app.js"></script>
+  </body>
+</html>

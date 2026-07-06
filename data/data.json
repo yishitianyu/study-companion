@@ -1,0 +1,138 @@
+{
+  "users": [
+    {
+      "id": "user-admin",
+      "name": "Admin User",
+      "email": "admin@study.local",
+      "role": "admin",
+      "passwordHash": "240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9",
+      "createdAt": "2026-07-04T08:00:00.000Z"
+    },
+    {
+      "id": "user-teacher",
+      "name": "Teacher User",
+      "email": "teacher@study.local",
+      "role": "teacher",
+      "passwordHash": "cde383eee8ee7a4400adf7a15f716f179a2eb97646b37e089eb8d6d04e663416",
+      "createdAt": "2026-07-04T08:00:00.000Z"
+    },
+    {
+      "id": "user-student",
+      "name": "Student User",
+      "email": "student@study.local",
+      "role": "student",
+      "passwordHash": "703b0a3d6ad75b649a28adde7d83c6251da457549263bc7ff45ec709b0a8448b",
+      "createdAt": "2026-07-04T08:00:00.000Z"
+    }
+  ],
+  "courses": [
+    {
+      "id": "course-web",
+      "title": "Web Application Development",
+      "description": "Full-stack concepts, HTTP APIs, and frontend interaction design."
+    },
+    {
+      "id": "course-ai",
+      "title": "Introduction to AI",
+      "description": "Core AI ideas, model evaluation, prompting, and responsible use."
+    }
+  ],
+  "resources": [
+    {
+      "id": "res-http",
+      "courseId": "course-web",
+      "title": "HTTP and REST Notes",
+      "type": "lecture",
+      "content": "HTTP is a request-response protocol. REST APIs expose resources through URLs and use methods like GET, POST, PATCH, and DELETE."
+    },
+    {
+      "id": "res-prompting",
+      "courseId": "course-ai",
+      "title": "Prompt Engineering Basics",
+      "type": "reading",
+      "content": "Good prompts define task, context, constraints, and output format. Evaluation should check correctness, safety, and usefulness."
+    }
+  ],
+  "notes": [
+    {
+      "id": "note-rest",
+      "courseId": "course-web",
+      "resourceId": "res-http",
+      "title": "REST API summary",
+      "body": "A REST API organizes information as resources. Clients use HTTP methods to read or change those resources. Status codes describe whether a request succeeded.",
+      "ownerId": "user-student",
+      "createdAt": "2026-07-04T08:00:00.000Z"
+    }
+  ],
+  "flashcards": [
+    {
+      "id": "card-rest-main",
+      "courseId": "course-web",
+      "front": "What is the main idea of \"REST API summary\"?",
+      "back": "A REST API organizes information as resources",
+      "sourceNoteId": "note-rest"
+    },
+    {
+      "id": "card-rest-methods",
+      "courseId": "course-web",
+      "front": "Which detail should you remember?",
+      "back": "Clients use HTTP methods to read or change those resources",
+      "sourceNoteId": "note-rest"
+    },
+    {
+      "id": "card-http-1",
+      "courseId": "course-web",
+      "front": "What does a REST API expose?",
+      "back": "Resources represented by URLs.",
+      "sourceNoteId": "note-rest"
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "quiz-rest-generated",
+      "courseId": "course-web",
+      "title": "REST API summary Quick Check",
+      "questions": [
+        {
+          "prompt": "According to the note, what should the learner focus on?",
+          "options": [
+            "A REST API organizes information as resources",
+            "Unrelated historical facts",
+            "Only memorizing definitions",
+            "Skipping review"
+          ],
+          "answer": "A REST API organizes information as resources"
+        }
+      ],
+      "sourceNoteId": "note-rest"
+    },
+    {
+      "id": "quiz-http-1",
+      "courseId": "course-web",
+      "title": "REST API Check",
+      "questions": [
+        {
+          "prompt": "Which HTTP method is commonly used to read a resource?",
+          "options": [
+            "GET",
+            "POST",
+            "PATCH",
+            "DELETE"
+          ],
+          "answer": "GET"
+        }
+      ],
+      "sourceNoteId": "note-rest"
+    }
+  ],
+  "studySessions": [
+    {
+      "id": "session-1",
+      "courseId": "course-web",
+      "minutes": 35,
+      "focus": "REST and HTTP methods",
+      "userId": "user-student",
+      "createdAt": "2026-07-04T08:20:00.000Z"
+    }
+  ]
+}

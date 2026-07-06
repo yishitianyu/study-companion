@@ -1,0 +1,21 @@
+{
+  "name": "ai-study-companion",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A dependency-free full-stack AI study assistant prototype.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": [
+    "study",
+    "ai",
+    "flashcards",
+    "quiz"
+  ],
+  "license": "UNLICENSED",
+  "dependencies": {
+    "msnodesqlv8": "^4.2.1",
+    "mssql": "^11.0.1"
+  }
+}
