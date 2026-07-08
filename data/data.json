@@ -64,67 +64,8 @@
       "createdAt": "2026-07-04T08:00:00.000Z"
     }
   ],
-  "flashcards": [
-    {
-      "id": "card-rest-main",
-      "courseId": "course-web",
-      "front": "What is the main idea of \"REST API summary\"?",
-      "back": "A REST API organizes information as resources",
-      "sourceNoteId": "note-rest"
-    },
-    {
-      "id": "card-rest-methods",
-      "courseId": "course-web",
-      "front": "Which detail should you remember?",
-      "back": "Clients use HTTP methods to read or change those resources",
-      "sourceNoteId": "note-rest"
-    },
-    {
-      "id": "card-http-1",
-      "courseId": "course-web",
-      "front": "What does a REST API expose?",
-      "back": "Resources represented by URLs.",
-      "sourceNoteId": "note-rest"
-    }
-  ],
-  "quizzes": [
-    {
-      "id": "quiz-rest-generated",
-      "courseId": "course-web",
-      "title": "REST API summary Quick Check",
-      "questions": [
-        {
-          "prompt": "According to the note, what should the learner focus on?",
-          "options": [
-            "A REST API organizes information as resources",
-            "Unrelated historical facts",
-            "Only memorizing definitions",
-            "Skipping review"
-          ],
-          "answer": "A REST API organizes information as resources"
-        }
-      ],
-      "sourceNoteId": "note-rest"
-    },
-    {
-      "id": "quiz-http-1",
-      "courseId": "course-web",
-      "title": "REST API Check",
-      "questions": [
-        {
-          "prompt": "Which HTTP method is commonly used to read a resource?",
-          "options": [
-            "GET",
-            "POST",
-            "PATCH",
-            "DELETE"
-          ],
-          "answer": "GET"
-        }
-      ],
-      "sourceNoteId": "note-rest"
-    }
-  ],
+  "flashcards": [],
+  "quizzes": [],
   "studySessions": [
     {
       "id": "session-1",
