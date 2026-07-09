@@ -10,6 +10,13 @@ const ROOT = __dirname;
 const DATA_FILE = path.join(ROOT, "data", "data.json");
 const PUBLIC_DIR = path.join(ROOT, "public");
 const JWT_SECRET = process.env.JWT_SECRET || "dev-study-companion-secret";
+const AI_PROVIDER = (process.env.AI_PROVIDER || (process.env.GEMINI_API_KEY ? "gemini" : "openai")).toLowerCase();
+const OPENAI_MODEL = process.env.OPENAI_MODEL || "gpt-4o-mini";
+const OPENAI_BASE_URL = process.env.OPENAI_BASE_URL || "https://api.openai.com/v1";
+const OPENAI_API_KEY = process.env.OPENAI_API_KEY || "";
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3-flash-preview";
+const GEMINI_BASE_URL = process.env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com/v1beta";
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "";
 const DB_NAME = process.env.MSSQL_DATABASE || "ai_study_companion";
 const DB_SERVER = process.env.MSSQL_SERVER || "localhost\\SQLEXPRESS";
 const DB_USER = process.env.MSSQL_USER || "";
@@ -580,13 +587,85 @@ function validateEntity(collection, body, data) {
   return null;
 }
 
-function createLocalStudySet(note) {
+function getStudyModeConfig(mode) {
+  switch (mode) {
+    case "summary":
+      return {
+        label: "Summary Mode",
+        instruction:
+          "Return JSON with summary and keyPoints array. Keep keyPoints short and practical for study review."
+      };
+    case "study_plan":
+      return {
+        label: "Study Plan Mode",
+        instruction:
+          "Return JSON with summary and studyPlan array. studyPlan should be 3 concise steps a student can follow."
+      };
+    case "practice":
+      return {
+        label: "Practice Mode",
+        instruction:
+          "Return JSON with summary, flashcards[{front,back}], and quiz{title,questions[{prompt,options,answer}]}. Focus on practice questions."
+      };
+    case "study_pack":
+    default:
+      return {
+        label: "Study Pack Mode",
+        instruction:
+          "Return JSON with summary, flashcards[{front,back}], and quiz{title,questions[{prompt,options,answer}]}."
+      };
+  }
+}
+
+function createLocalStudySet(note, mode = "study_pack") {
   const sentences = note.body
     .split(/[.!?]/)
     .map((item) => item.trim())
     .filter(Boolean);
   const mainIdea = sentences[0] || note.body.slice(0, 120);
   const detail = sentences[1] || mainIdea;
+
+  if (mode === "summary") {
+    return {
+      provider: "LocalStudyPlugin",
+      summary: `${note.title}: ${mainIdea}.`,
+      keyPoints: [mainIdea, detail]
+    };
+  }
+
+  if (mode === "study_plan") {
+    return {
+      provider: "LocalStudyPlugin",
+      summary: `${note.title}: build a short review plan around ${mainIdea}.`,
+      studyPlan: [
+        `Read the note once and underline the core idea: ${mainIdea}.`,
+        `Turn the second point into a recall question: ${detail}.`,
+        `Quiz yourself without looking back, then review weak spots.`
+      ]
+    };
+  }
+
+  if (mode === "practice") {
+    return {
+      provider: "LocalStudyPlugin",
+      summary: `${note.title}: practice the main idea and one supporting detail.`,
+      keyPoints: [mainIdea, detail],
+      flashcards: [
+        { front: `What is the main idea of "${note.title}"?`, back: mainIdea },
+        { front: "Which detail should you remember?", back: detail }
+      ],
+      quiz: {
+        title: `${note.title} Practice Check`,
+        questions: [
+          {
+            prompt: "According to the note, what should the learner focus on first?",
+            options: [mainIdea, "Unrelated historical facts", "Only memorizing definitions", "Skipping review"],
+            answer: mainIdea
+          }
+        ]
+      }
+    };
+  }
 
   return {
     provider: "LocalStudyPlugin",
@@ -608,28 +687,212 @@ function createLocalStudySet(note) {
   };
 }
 
-async function runStudyPlugin(note) {
-  if (!process.env.OPENAI_API_KEY || !process.env.AI_API_URL) {
-    return createLocalStudySet(note);
-  }
+function parseJsonResponse(content) {
+  const trimmed = String(content || "").trim();
+  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const candidate = fenced ? fenced[1].trim() : trimmed;
+  return JSON.parse(candidate);
+}
 
-  const response = await fetch(process.env.AI_API_URL, {
+function createOpenAiMessages(note, modeConfig, mode) {
+  return [
+    {
+      role: "system",
+      content:
+        "You are StudyMaterialPlugin. Return only valid JSON that matches the requested study output. " +
+        "Do not wrap the JSON in markdown or add commentary."
+    },
+    {
+      role: "user",
+      content: JSON.stringify({
+        mode,
+        note: {
+          title: note.title,
+          body: note.body,
+          courseId: note.courseId
+        },
+        instruction: modeConfig.instruction
+      })
+    }
+  ];
+}
+
+function normalizeAiConfig(input = {}) {
+  const provider = String(input.provider || AI_PROVIDER || "custom").toLowerCase();
+  const baseUrlDefault = provider === "gemini" ? GEMINI_BASE_URL : OPENAI_BASE_URL;
+  const apiKeyDefault = provider === "gemini" ? GEMINI_API_KEY : OPENAI_API_KEY;
+  const modelDefault = provider === "gemini" ? GEMINI_MODEL : OPENAI_MODEL;
+  return {
+    provider,
+    baseUrl: String(input.baseUrl || baseUrlDefault || "").trim().replace(/\/+$/, ""),
+    apiKey: String(input.apiKey || apiKeyDefault || "").trim(),
+    model: String(input.model || modelDefault || "").trim()
+  };
+}
+
+function createGeminiPayload(note, modeConfig, mode) {
+  return {
+    systemInstruction: {
+      parts: [
+        {
+          text:
+            "You are StudyMaterialPlugin. Return only valid JSON that matches the requested study output. " +
+            "Do not wrap the JSON in markdown or add commentary."
+        }
+      ]
+    },
+    contents: [
+      {
+        role: "user",
+        parts: [
+          {
+            text: JSON.stringify({
+              mode,
+              note: {
+                title: note.title,
+                body: note.body,
+                courseId: note.courseId
+              },
+              instruction: modeConfig.instruction
+            })
+          }
+        ]
+      }
+    ],
+    generationConfig: {
+      temperature: 0.2,
+      responseMimeType: "application/json"
+    }
+  };
+}
+
+async function callOpenAiCompatibleStudyPlugin(note, modeConfig, mode, aiConfig = {}) {
+  const config = normalizeAiConfig(aiConfig);
+  if (!config.apiKey || !config.baseUrl || !config.model) return createLocalStudySet(note, mode);
+
+  const response = await fetch(`${config.baseUrl}/chat/completions`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
-      authorization: `Bearer ${process.env.OPENAI_API_KEY}`
+      authorization: `Bearer ${config.apiKey}`
     },
     body: JSON.stringify({
-      plugin: "StudyMaterialPlugin",
-      note,
-      instruction:
-        "Return JSON with summary, flashcards[{front,back}], and quiz{title,questions[{prompt,options,answer}]}."
+      model: config.model,
+      temperature: 0.2,
+      response_format: { type: "json_object" },
+      messages: createOpenAiMessages(note, modeConfig, mode)
     })
   });
 
-  if (!response.ok) return createLocalStudySet(note);
+  if (!response.ok) {
+    const errorText = await response.text().catch(() => "");
+    console.error("OpenAI request failed:", response.status, errorText);
+    return createLocalStudySet(note, mode);
+  }
+
   const payload = await response.json();
-  return payload.summary && payload.flashcards && payload.quiz ? { provider: "ExternalLLM", ...payload } : createLocalStudySet(note);
+  const content = payload?.choices?.[0]?.message?.content;
+  if (!content) {
+    console.error("OpenAI response missing message content:", JSON.stringify(payload));
+    return createLocalStudySet(note, mode);
+  }
+
+  try {
+    const parsed = parseJsonResponse(content);
+    const providerName = config.provider === "custom" ? "Custom" : "OpenAI";
+    return parsed.summary ? { provider: providerName, model: config.model, ...parsed } : createLocalStudySet(note, mode);
+  } catch (error) {
+    console.error("OpenAI response parse failed:", error.message, content);
+    return createLocalStudySet(note, mode);
+  }
+}
+
+async function callGeminiStudyPlugin(note, modeConfig, mode, aiConfig = {}) {
+  const config = normalizeAiConfig({ provider: "gemini", ...aiConfig });
+  if (!config.apiKey || !config.baseUrl || !config.model) return createLocalStudySet(note, mode);
+
+  const response = await fetch(
+    `${config.baseUrl}/models/${encodeURIComponent(config.model)}:generateContent?key=${encodeURIComponent(config.apiKey)}`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(createGeminiPayload(note, modeConfig, mode))
+    }
+  );
+
+  if (!response.ok) {
+    const errorText = await response.text().catch(() => "");
+    console.error("Gemini request failed:", response.status, errorText);
+    return createLocalStudySet(note, mode);
+  }
+
+  const payload = await response.json();
+  const content = payload?.candidates?.[0]?.content?.parts?.map((part) => part?.text || "").join("").trim();
+  if (!content) {
+    console.error("Gemini response missing message content:", JSON.stringify(payload));
+    return createLocalStudySet(note, mode);
+  }
+
+  try {
+    const parsed = parseJsonResponse(content);
+    return parsed.summary ? { provider: "Gemini", model: config.model, ...parsed } : createLocalStudySet(note, mode);
+  } catch (error) {
+    console.error("Gemini response parse failed:", error.message, content);
+    return createLocalStudySet(note, mode);
+  }
+}
+
+async function runStudyPlugin(note, mode = "study_pack", aiConfig = {}) {
+  const modeConfig = getStudyModeConfig(mode);
+  const config = normalizeAiConfig(aiConfig);
+  if (config.provider === "gemini") return callGeminiStudyPlugin(note, modeConfig, mode, config);
+  return callOpenAiCompatibleStudyPlugin(note, modeConfig, mode, config);
+}
+
+async function testAiConnection(aiConfig = {}) {
+  const config = normalizeAiConfig(aiConfig);
+  if (config.provider === "gemini") {
+    const response = await fetch(
+      `${config.baseUrl}/models/${encodeURIComponent(config.model)}:generateContent?key=${encodeURIComponent(config.apiKey)}`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{ text: "Reply only with JSON: {\"ok\":true}" }]
+          },
+          contents: [{ role: "user", parts: [{ text: "Check connection." }] }],
+          generationConfig: { temperature: 0, responseMimeType: "application/json" }
+        })
+      }
+    );
+
+    if (!response.ok) {
+      const errorText = await response.text().catch(() => "");
+      throw new Error(`Gemini request failed: ${response.status} ${errorText}`);
+    }
+    return { ok: true, provider: "Gemini", model: config.model };
+  }
+
+  const response = await fetch(`${config.baseUrl}/chat/completions`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${config.apiKey}`
+    },
+    body: JSON.stringify({
+      model: config.model,
+      temperature: 0,
+      messages: [{ role: "user", content: "Reply only with JSON: {\"ok\":true}" }]
+    })
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text().catch(() => "");
+    throw new Error(`API request failed: ${response.status} ${errorText}`);
+  }
+
+  return { ok: true, provider: config.provider === "custom" ? "Custom" : "OpenAI", model: config.model };
 }
 
 function buildStats(data) {
@@ -844,28 +1107,55 @@ async function handleApi(req, res, url) {
     const note = data.notes.find((item) => item.id === body.noteId);
     if (!note) return sendJson(res, 404, { error: "Note not found." });
 
-    const studySet = await runStudyPlugin(note);
-    const flashcards = studySet.flashcards.map((card) => ({
-      id: id("card"),
-      courseId: note.courseId,
-      front: card.front,
-      back: card.back,
-      sourceNoteId: note.id,
-      createdAt: new Date().toISOString()
-    }));
-    const quiz = {
-      id: id("quiz"),
-      courseId: note.courseId,
-      title: studySet.quiz.title,
-      questions: studySet.quiz.questions,
-      sourceNoteId: note.id,
-      createdAt: new Date().toISOString()
-    };
+    const mode = body.mode || "study_pack";
+    const modeConfig = getStudyModeConfig(mode);
+    const studySet = await runStudyPlugin(note, mode, body.aiConfig || {});
+    const flashcards = Array.isArray(studySet.flashcards)
+      ? studySet.flashcards.map((card) => ({
+          id: id("card"),
+          courseId: note.courseId,
+          front: card.front,
+          back: card.back,
+          sourceNoteId: note.id,
+          createdAt: new Date().toISOString()
+        }))
+      : [];
+    const quiz = studySet.quiz
+      ? {
+          id: id("quiz"),
+          courseId: note.courseId,
+          title: studySet.quiz.title,
+          questions: studySet.quiz.questions,
+          sourceNoteId: note.id,
+          createdAt: new Date().toISOString()
+        }
+      : null;
 
-    data.flashcards.unshift(...flashcards);
-    data.quizzes.unshift(quiz);
+    if (flashcards.length) data.flashcards.unshift(...flashcards);
+    if (quiz) data.quizzes.unshift(quiz);
     await writeData(data);
-    return sendJson(res, 201, { summary: studySet.summary, provider: studySet.provider, flashcards, quiz });
+    return sendJson(res, 201, {
+      summary: studySet.summary,
+      provider: studySet.provider,
+      mode,
+      modeLabel: modeConfig.label,
+      keyPoints: studySet.keyPoints || [],
+      studyPlan: studySet.studyPlan || [],
+      flashcards,
+      quiz
+    });
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/ai/check") {
+    const user = requireUser(req, res, data);
+    if (!user) return;
+    const body = await readBody(req);
+    try {
+      const result = await testAiConnection(body.aiConfig || {});
+      return sendJson(res, 200, { ok: true, ...result });
+    } catch (error) {
+      return sendJson(res, 400, { ok: false, error: error.message });
+    }
   }
 
   if (await handleCrud(req, res, data, url)) return;

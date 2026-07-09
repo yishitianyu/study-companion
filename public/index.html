@@ -83,12 +83,51 @@
 
         <section data-page="ai" class="page hidden span-2">
           <section class="panel">
+            <div class="section-heading">
+              <h2>API Configuration</h2>
+              <span id="aiConnStatus" class="counter">Custom</span>
+            </div>
+            <form id="aiConfigForm" class="editor-grid">
+              <label>API mode
+                <select id="aiProvider">
+                  <option value="custom">Custom</option>
+                  <option value="openai">OpenAI Compatible</option>
+                  <option value="gemini">Gemini</option>
+                </select>
+              </label>
+              <label class="wide">Base URL
+                <input id="aiBaseUrl" type="url" placeholder="https://bboluo.com/v1">
+              </label>
+              <label class="wide">API Key
+                <input id="aiApiKey" type="password" placeholder="Paste your API key">
+              </label>
+              <label class="wide">Model ID
+                <input id="aiModel" type="text" placeholder="[L]gemini-3-flash-preview">
+                <small class="help">Prefix the model ID with [L] or [V]. L = per request, V = usage-based.</small>
+              </label>
+              <div class="wide row-actions">
+                <button id="aiSavePreset" type="button" class="secondary">New</button>
+                <button id="aiCheckConnection" type="button" class="secondary">Check Connection</button>
+              </div>
+            </form>
+            <div id="aiConfigMessage" class="message"></div>
+          </section>
+          <section class="panel">
             <div class="section-heading"><h2>AI Study Material Plugin</h2></div>
             <form id="aiForm" class="editor-grid">
               <label class="wide">Source note <select id="aiNote" required></select></label>
-              <button type="submit">Generate cards and quiz</button>
+              <label>Learning mode
+                <select id="aiMode">
+                  <option value="study_pack">Flashcards + quiz</option>
+                  <option value="summary">Concept summary</option>
+                  <option value="study_plan">Study plan</option>
+                  <option value="practice">Practice mode</option>
+                </select>
+              </label>
+              <button type="submit">Generate learning content</button>
             </form>
             <div id="aiResult" class="message"></div>
+            <div id="aiExtras" class="list"></div>
           </section>
           <section class="panel">
             <div class="section-heading"><h2>Flashcards</h2><span id="cardCount" class="counter">0</span></div>

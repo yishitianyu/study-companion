@@ -2,11 +2,56 @@ const state = {
   token: localStorage.getItem("studyToken"),
   user: JSON.parse(localStorage.getItem("studyUser") || "null"),
   data: null,
-  route: "dashboard"
+  route: "dashboard",
+  aiConfig: null
 };
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
+const AI_CONFIG_STORAGE = "studyAiConfig";
+
+const DEFAULT_AI_CONFIG = {
+  provider: "custom",
+  baseUrl: "https://bboluo.com/v1",
+  apiKey: "",
+  model: "[L]gemini-3-flash-preview"
+};
+
+function loadAiConfig() {
+  try {
+    return { ...DEFAULT_AI_CONFIG, ...(JSON.parse(localStorage.getItem(AI_CONFIG_STORAGE) || "null") || {}) };
+  } catch {
+    return { ...DEFAULT_AI_CONFIG };
+  }
+}
+
+function saveAiConfig(config) {
+  state.aiConfig = { ...DEFAULT_AI_CONFIG, ...config };
+  localStorage.setItem(AI_CONFIG_STORAGE, JSON.stringify(state.aiConfig));
+}
+
+function getAiConfigFromForm() {
+  return {
+    provider: $("#aiProvider").value,
+    baseUrl: $("#aiBaseUrl").value.trim(),
+    apiKey: $("#aiApiKey").value.trim(),
+    model: $("#aiModel").value.trim()
+  };
+}
+
+function applyAiConfigToForm(config) {
+  if (!$("#aiConfigForm")) return;
+  $("#aiProvider").value = config.provider || DEFAULT_AI_CONFIG.provider;
+  $("#aiBaseUrl").value = config.baseUrl || DEFAULT_AI_CONFIG.baseUrl;
+  $("#aiApiKey").value = config.apiKey || "";
+  $("#aiModel").value = config.model || DEFAULT_AI_CONFIG.model;
+  $("#aiConnStatus").textContent = $("#aiProvider").value === "custom" ? "Custom" : $("#aiProvider").value;
+}
+
+function syncAiConfigFromForm() {
+  saveAiConfig(getAiConfigFromForm());
+  $("#aiConnStatus").textContent = $("#aiProvider").value === "custom" ? "Custom" : $("#aiProvider").value;
+}
 
 async function api(path, options = {}) {
   const response = await fetch(path, {
@@ -124,6 +169,9 @@ function renderForms() {
   $("#resourceCourse").innerHTML = courseOptions;
   $("#sessionCourse").innerHTML = courseOptions;
   $("#aiNote").innerHTML = options(state.data.notes, (note) => `${note.title} (${courseTitle(note.courseId)})`);
+  if (!state.aiConfig) state.aiConfig = loadAiConfig();
+  applyAiConfigToForm(state.aiConfig);
+  if (!$("#aiMode").value) $("#aiMode").value = "study_pack";
 }
 
 function renderLists() {
@@ -150,6 +198,39 @@ function renderLists() {
     .join("");
   $("#cardCount").textContent = state.data.flashcards.length;
   $("#quizCount").textContent = state.data.quizzes.length;
+}
+
+function renderAiExtras(result) {
+  const extras = [];
+
+  if (Array.isArray(result.keyPoints) && result.keyPoints.length) {
+    extras.push(`
+      <article class="item">
+        <h3>Key points</h3>
+        <ul>${result.keyPoints.map((item) => `<li>${item}</li>`).join("")}</ul>
+      </article>
+    `);
+  }
+
+  if (Array.isArray(result.studyPlan) && result.studyPlan.length) {
+    extras.push(`
+      <article class="item">
+        <h3>Study plan</h3>
+        <ol>${result.studyPlan.map((item) => `<li>${item}</li>`).join("")}</ol>
+      </article>
+    `);
+  }
+
+  if (extras.length === 0) {
+    extras.push(`
+      <article class="item">
+        <h3>What this mode produced</h3>
+        <p class="meta">This mode focuses on flashcards and quizzes, so the results will appear in the Flashcards and Quizzes panels below.</p>
+      </article>
+    `);
+  }
+
+  $("#aiExtras").innerHTML = extras.join("");
 }
 
 function render() {
@@ -251,14 +332,38 @@ $("#sessionForm").addEventListener("submit", async (event) => {
   $("#sessionMinutes").value = 25;
 });
 
+$("#aiConfigForm").addEventListener("input", syncAiConfigFromForm);
+$("#aiConfigForm").addEventListener("change", syncAiConfigFromForm);
+
+$("#aiSavePreset").addEventListener("click", () => {
+  syncAiConfigFromForm();
+  $("#aiConfigMessage").textContent = "Current API configuration saved.";
+});
+
+$("#aiCheckConnection").addEventListener("click", async () => {
+  $("#aiConfigMessage").textContent = "Checking connection...";
+  try {
+    syncAiConfigFromForm();
+    const result = await api("/api/ai/check", {
+      method: "POST",
+      body: JSON.stringify({ aiConfig: state.aiConfig })
+    });
+    $("#aiConfigMessage").textContent = `Connection successful: ${result.provider} / ${result.model}`;
+  } catch (error) {
+    $("#aiConfigMessage").textContent = error.message;
+  }
+});
+
 $("#aiForm").addEventListener("submit", async (event) => {
   event.preventDefault();
   $("#aiResult").textContent = "Generating...";
+  syncAiConfigFromForm();
   const result = await api("/api/ai/generate", {
     method: "POST",
-    body: JSON.stringify({ noteId: $("#aiNote").value })
+    body: JSON.stringify({ noteId: $("#aiNote").value, mode: $("#aiMode").value, aiConfig: state.aiConfig })
   });
-  $("#aiResult").textContent = `${result.provider}: ${result.summary}`;
+  $("#aiResult").textContent = `${result.provider} (${result.modeLabel || result.mode}): ${result.summary}`;
+  renderAiExtras(result);
   await load();
 });
 

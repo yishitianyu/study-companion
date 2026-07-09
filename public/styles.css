@@ -209,6 +209,14 @@ h2 {
   line-height: 1.5;
 }
 
+.item ul,
+.item ol {
+  margin: 8px 0 0 20px;
+  padding: 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
 .stack,
 .list {
   display: grid;
@@ -282,6 +290,19 @@ button:hover {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+
+.row-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.help {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 500;
+  line-height: 1.4;
 }
 
 .answer {
